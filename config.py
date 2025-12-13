@@ -20,7 +20,7 @@ SENSOR_COLUMNS = [f's_{i}' for i in range(1, 22)]
 ALL_COLUMNS = INDEX_COLUMNS + SETTING_COLUMNS + SENSOR_COLUMNS
 
 # Local path for NASA C-MAPSS dataset
-DATA_PATH = os.path.join('data', 'CMAPSSData')
+DATA_PATH = 'data'
 DATA_DOWNLOAD_URL = "https://data.nasa.gov/docs/legacy/CMAPSSData.zip"
 
 # Prediction settings
