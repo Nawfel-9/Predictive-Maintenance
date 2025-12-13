@@ -91,19 +91,15 @@ def normalize_data(train_df, test_df):
     scaler = StandardScaler()
     train_df[feature_columns] = scaler.fit_transform(train_df[feature_columns])
     
-    # Note: In a real scenario, we should transform test_df with the same scaler
-    # But the original script didn't explicitly show test_df transformation logic 
-    # other than splitting train_df. 
-    # Wait, the original script splits train_df into X_train and X_test.
-    # The loaded 'test_df' (from file) is actually for final evaluation if we had RUL for it.
-    # The original script does:
-    # X_train, X_test, y_train, y_test = train_test_split(X, y, ...)
+    print("✓ Data normalized using StandardScaler")
+    
+    return train_df, feature_columns
     # So it splits the *training data* into train/test sets.
     # The loaded 'test_df' is NOT used in the original script for model evaluation!
     # It just loads it and checks missing values.
     # I will follow the original script's logic: normalize train_df and return it along with feature columns.
     
-    print(f"✓ Data normalized using StandardScaler")
+    print("✓ Data normalized using StandardScaler")
     
     # Display feature statistics after normalization
     print("\nFeature Statistics After Normalization (sample):")

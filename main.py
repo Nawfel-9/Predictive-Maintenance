@@ -3,6 +3,7 @@ Predictive Maintenance System using NASA Turbofan Engine Degradation Dataset (C-
 Main execution script
 """
 import warnings
+import time
 from datetime import datetime
 from sklearn.model_selection import train_test_split
 
@@ -73,13 +74,18 @@ def main():
     print("=" * 80)
     
     results = {}
+    training_times = {}
     
     # Random Forest
+    start_time = time.time()
     rf_model = models.train_random_forest(X_train, y_train)
+    training_times['Random Forest'] = time.time() - start_time
     results['Random Forest'] = models.evaluate_model_predictions(rf_model, X_test, y_test)
     
     # XGBoost
+    start_time = time.time()
     xgb_model = models.train_xgboost(X_train, y_train)
+    training_times['XGBoost'] = time.time() - start_time
     results['XGBoost'] = models.evaluate_model_predictions(xgb_model, X_test, y_test)
 
     # 5. Model Evaluation
@@ -105,6 +111,12 @@ def main():
 
     # 7. Final Summary
     evaluation.print_final_summary(results, best_model, X_train, X_test, feature_columns)
+    
+    print("\n" + "=" * 80)
+    print("TRAINING TIME ESTIMATION")
+    print("=" * 80)
+    for model_name, duration in training_times.items():
+        print(f"{model_name}: {duration:.2f} seconds")
     
     print(f"\nExecution completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 

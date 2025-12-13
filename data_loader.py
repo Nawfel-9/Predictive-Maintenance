@@ -57,9 +57,9 @@ def load_data():
         )
 
     try:
-        train_df = pd.read_csv(train_path, sep='\s+', header=None, names=config.ALL_COLUMNS)
-        test_df = pd.read_csv(test_path, sep='\s+', header=None, names=config.ALL_COLUMNS)
-        rul_df = pd.read_csv(rul_path, sep='\s+', header=None, names=['RUL'])
+        train_df = pd.read_csv(train_path, sep=r'\s+', header=None, names=config.ALL_COLUMNS)
+        test_df = pd.read_csv(test_path, sep=r'\s+', header=None, names=config.ALL_COLUMNS)
+        rul_df = pd.read_csv(rul_path, sep=r'\s+', header=None, names=['RUL'])
         print(f"✓ Dataset loaded successfully from {config.DATA_PATH}")
         return train_df, test_df, rul_df
     except Exception as e:

@@ -18,6 +18,3 @@ plotly>=5.0.0
 # Dashboard
 streamlit>=1.20.0
 
-# Utilities
-warnings
-datetime
