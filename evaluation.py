@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.metrics import classification_report, confusion_matrix
 import config
 
-def print_performance_comparison(results):
+def print_performance_comparison(results, title='MODEL PERFORMANCE COMPARISON', filename='model_metrics.csv'):
     """Print comparison table of model metrics"""
     print("\nPerformance Metrics Comparison")
     print("─" * 70)
@@ -21,14 +21,14 @@ def print_performance_comparison(results):
     })
 
     print("\n" + "=" * 70)
-    print("                    MODEL PERFORMANCE COMPARISON")
+    print(title.center(70).rstrip())
     print("=" * 70)
     print(metrics_df.to_string(index=False, float_format=lambda x: f'{x:.4f}'))
     print("=" * 70)
 
     # Save metrics to CSV
-    metrics_df.to_csv('results/model_metrics.csv', index=False)
-    print("\n✓ Metrics saved to 'results/model_metrics.csv'")
+    metrics_df.to_csv(f'results/{filename}', index=False)
+    print(f"\n✓ Metrics saved to 'results/{filename}'")
     
     return metrics_df
 
@@ -98,7 +98,7 @@ def print_final_summary(results, best_model, X_train, X_test, feature_columns):
 DATASET:
   • NASA C-MAPSS Turbofan Engine Degradation Dataset
   • Training samples: {len(X_train):,}
-  • Test samples: {len(X_test):,}
+  • Official test samples: {len(X_test):,}
   • Features after engineering: {len(feature_columns)}
 
 PREPROCESSING:
@@ -107,7 +107,7 @@ PREPROCESSING:
   • Normalization: StandardScaler
   • Target: Binary classification (failure within {config.FAILURE_THRESHOLD} cycles)
 
-MODEL PERFORMANCE:
+MODEL PERFORMANCE (official test set, all cycles):
   ┌────────────────────┬───────────┬───────────┬───────────┬───────────┐
   │ Model              │ Precision │ Recall    │ F1-Score  │ ROC-AUC   │
   ├────────────────────┼───────────┼───────────┼───────────┼───────────┤

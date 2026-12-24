@@ -5,7 +5,6 @@ Main execution script
 import warnings
 import time
 from datetime import datetime
-from sklearn.model_selection import train_test_split
 
 import config
 import data_loader
@@ -33,73 +32,70 @@ def main():
     print("SECTION 2: DATA PREPROCESSING")
     print("=" * 80)
     
-    # Handle missing values
-    train_df, test_df = preprocessing.handle_missing_values(train_df, test_df)
-    
-    # Calculate RUL
-    train_df = preprocessing.calculate_rul(train_df)
-    
-    # Create target
-    train_df = preprocessing.create_binary_target(train_df)
-    
-    # Feature Engineering
-    train_df = preprocessing.create_features(train_df, window_sizes=[5, 10])
-    
-    # Normalize
-    train_df, feature_columns = preprocessing.normalize_data(train_df, test_df)
-    
+    train_part, val_part, test_part, feature_columns = preprocessing.prepare_datasets(train_df, test_df, rul_df)
+
     print(f"✓ Features created!")
     print(f"  - Total features after engineering: {len(feature_columns)}")
 
-    # 3. Train-Test Split
+    # 3. Train-Validation Split
     print("\n" + "=" * 80)
-    print("SECTION 3: DATA SPLITTING")
+    print("SECTION 3: DATA SPLITTING (BY ENGINE)")
     print("=" * 80)
-    
-    X = train_df[feature_columns]
-    y = train_df['failure_imminent']
-    
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=config.RANDOM_STATE, stratify=y
-    )
-    
+
+    X_train, y_train = train_part[feature_columns], train_part['failure_imminent']
+    X_val, y_val = val_part[feature_columns], val_part['failure_imminent']
+    X_test, y_test = test_part[feature_columns], test_part['failure_imminent']
+    is_last_cycle = ~test_part['unit_number'].duplicated(keep='last')
+
     print(f"\nData Split Results:")
     print(f"{'─' * 40}")
-    print(f"Training set: {len(X_train):,} samples")
-    print(f"Test set: {len(X_test):,} samples")
+    for name, part in [('Training set', train_part), ('Validation set', val_part), ('Official test set', test_part)]:
+        print(f"{name}: {len(part):,} samples from {part['unit_number'].nunique()} engines")
 
     # 4. Model Implementation
     print("\n" + "=" * 80)
     print("SECTION 4: MODEL IMPLEMENTATION")
     print("=" * 80)
     
+    val_results = {}
     results = {}
+    last_cycle_results = {}
     training_times = {}
     
     # Random Forest
     start_time = time.time()
-    rf_model = models.train_random_forest(X_train, y_train)
+    rf_model = models.train_random_forest(X_train, y_train, train_part['unit_number'])
     training_times['Random Forest'] = time.time() - start_time
-    results['Random Forest'] = models.evaluate_model_predictions(rf_model, X_test, y_test)
     
     # XGBoost
     start_time = time.time()
-    xgb_model = models.train_xgboost(X_train, y_train)
+    xgb_model = models.train_xgboost(X_train, y_train, train_part['unit_number'])
     training_times['XGBoost'] = time.time() - start_time
-    results['XGBoost'] = models.evaluate_model_predictions(xgb_model, X_test, y_test)
+
+    for name, model in [('Random Forest', rf_model), ('XGBoost', xgb_model)]:
+        val_results[name] = models.evaluate_model_predictions(model, X_val, y_val)
+        results[name] = models.evaluate_model_predictions(model, X_test, y_test)
+        last_cycle_results[name] = models.evaluate_model_predictions(
+            model, X_test[is_last_cycle], y_test[is_last_cycle]
+        )
 
     # 5. Model Evaluation
     print("\n" + "=" * 80)
     print("SECTION 5: MODEL EVALUATION")
     print("=" * 80)
     
-    evaluation.print_performance_comparison(results)
+    evaluation.print_performance_comparison(
+        val_results, 'VALIDATION ENGINES (20% OF TRAINING ENGINES)', 'validation_metrics.csv')
+    evaluation.print_performance_comparison(
+        results, 'OFFICIAL TEST SET, ALL CYCLES', 'model_metrics.csv')
+    evaluation.print_performance_comparison(
+        last_cycle_results, 'OFFICIAL TEST SET, LAST CYCLE OF EACH ENGINE', 'test_last_cycle_metrics.csv')
     evaluation.print_classification_reports(results, y_test)
     evaluation.print_confusion_matrices(results, y_test)
     
-    # Best model selection
-    best_model = 'XGBoost' if results['XGBoost']['f1'] > results['Random Forest']['f1'] else 'Random Forest'
-    print(f"\n✓ Best performing model based on F1-Score: {best_model}")
+    # Best model selection (on validation engines, so the test set stays untouched)
+    best_model = 'XGBoost' if val_results['XGBoost']['f1'] > val_results['Random Forest']['f1'] else 'Random Forest'
+    print(f"\n✓ Best model based on validation F1-Score: {best_model}")
 
     # 6. Model Explainability
     print("\n" + "=" * 80)

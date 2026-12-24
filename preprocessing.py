@@ -3,6 +3,7 @@ Data preprocessing and feature engineering module
 """
 import pandas as pd
 import numpy as np
+from sklearn.model_selection import GroupShuffleSplit
 from sklearn.preprocessing import StandardScaler
 import config
 
@@ -14,14 +15,19 @@ def handle_missing_values(train_df, test_df):
     print(f"Missing values in training data: {missing_train}")
     print(f"Missing values in test data: {missing_test}")
 
-    # Fill missing values if any (forward fill followed by backward fill)
-    if missing_train > 0:
-        train_df = train_df.groupby('unit_number').apply(
-            lambda x: x.fillna(method='ffill').fillna(method='bfill')
-        ).reset_index(drop=True)
+    # Fill missing values within each engine (forward fill, then backward fill)
+    if missing_train > 0 or missing_test > 0:
+        train_df, test_df = _fill_within_engine(train_df), _fill_within_engine(test_df)
         print("✓ Missing values handled using forward/backward fill")
     
     return train_df, test_df
+
+def _fill_within_engine(df):
+    df = df.copy()
+    columns = [col for col in df.columns if col != 'unit_number']
+    df[columns] = df.groupby('unit_number')[columns].ffill()
+    df[columns] = df.groupby('unit_number')[columns].bfill()
+    return df
 
 def calculate_rul(df):
     """Calculate RUL for each engine cycle"""
@@ -75,34 +81,67 @@ def create_features(df, window_sizes=[5, 10]):
             lambda x: x.ewm(span=10, adjust=False).mean()
         )
     
-    # Fill any NaN values created by rolling operations
-    df_features = df_features.fillna(method='bfill').fillna(method='ffill').fillna(0)
+    # The first cycle of an engine has no spread yet, so its rolling std is 0.
+    # Filling from the next row would use a future measurement.
+    df_features = df_features.fillna(0)
     
     return df_features
 
-def normalize_data(train_df, test_df):
-    """Normalize/Scale Data using StandardScaler"""
-    print("\nNormalizing Data...")
+def add_test_labels(test_df, rul_df):
+    """Label the official test set, whose engines stop before they fail.
 
-    # Select feature columns (exclude non-features)
+    rul_df holds, for each engine in order, the cycles left after its last row.
+    """
+    test_df = test_df.copy()
+    units = test_df['unit_number'].drop_duplicates()
+    if len(units) != len(rul_df):
+        raise ValueError(f"{len(units)} test engines but {len(rul_df)} RUL values")
+    rul_at_end = test_df['unit_number'].map(dict(zip(units, rul_df['RUL'])))
+    last_cycle = test_df.groupby('unit_number')['time_cycles'].transform('max')
+    test_df['RUL'] = rul_at_end + last_cycle - test_df['time_cycles']
+    test_df['failure_imminent'] = (test_df['RUL'] <= config.FAILURE_THRESHOLD).astype(int)
+    return test_df
+
+def get_feature_columns(df):
+    """Return the model input columns (identifiers and targets excluded)"""
     exclude_cols = ['unit_number', 'time_cycles', 'RUL', 'failure_imminent']
-    feature_columns = [col for col in train_df.columns if col not in exclude_cols]
+    return [col for col in df.columns if col not in exclude_cols]
 
-    scaler = StandardScaler()
-    train_df[feature_columns] = scaler.fit_transform(train_df[feature_columns])
-    
-    print("✓ Data normalized using StandardScaler")
-    
-    return train_df, feature_columns
-    # So it splits the *training data* into train/test sets.
-    # The loaded 'test_df' is NOT used in the original script for model evaluation!
-    # It just loads it and checks missing values.
-    # I will follow the original script's logic: normalize train_df and return it along with feature columns.
-    
-    print("✓ Data normalized using StandardScaler")
-    
-    # Display feature statistics after normalization
-    print("\nFeature Statistics After Normalization (sample):")
-    print(train_df[config.SENSOR_COLUMNS[:5]].describe().round(3))
-    
-    return train_df, feature_columns
+def split_by_engine(df, test_size=0.2):
+    """Split so that every engine is entirely in one of the two sets.
+
+    Neighbouring cycles of an engine are nearly identical (and share rolling
+    windows), so splitting by row would put near-copies of the training rows
+    in the validation set.
+    """
+    splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=config.RANDOM_STATE)
+    train_idx, val_idx = next(splitter.split(df, groups=df['unit_number']))
+    return df.iloc[train_idx].copy(), df.iloc[val_idx].copy()
+
+def normalize_data(train_df, *other_dfs):
+    """Scale features with statistics from the training engines only"""
+    print("\nNormalizing Data...")
+    feature_columns = get_feature_columns(train_df)
+    scaler = StandardScaler().fit(train_df[feature_columns])
+
+    scaled = []
+    for df in (train_df, *other_dfs):
+        df = df.copy()
+        df[feature_columns] = scaler.transform(df[feature_columns])
+        scaled.append(df)
+
+    print("✓ Data normalized using StandardScaler (fitted on training engines)")
+    return (*scaled, feature_columns)
+
+def prepare_datasets(train_df, test_df, rul_df):
+    """Run the full preprocessing pipeline.
+
+    Returns (train, validation, official test, feature columns).
+    """
+    train_df, test_df = handle_missing_values(train_df, test_df)
+    train_df = create_binary_target(calculate_rul(train_df))
+    test_df = add_test_labels(test_df, rul_df)
+    train_df = create_features(train_df, window_sizes=[5, 10])
+    test_df = create_features(test_df, window_sizes=[5, 10])
+    train_part, val_part = split_by_engine(train_df)
+    return normalize_data(train_part, val_part, test_df)

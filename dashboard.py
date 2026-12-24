@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from sklearn.model_selection import train_test_split
 from sklearn.metrics import confusion_matrix, classification_report
 
 import config
@@ -21,39 +20,26 @@ def load_and_preprocess_data():
     # Load Data
     train_df, test_df, rul_df = data_loader.load_data()
     
-    # Preprocessing
-    train_df, test_df = preprocessing.handle_missing_values(train_df, test_df)
-    train_df = preprocessing.calculate_rul(train_df)
-    train_df = preprocessing.create_binary_target(train_df)
-    train_df = preprocessing.create_features(train_df, window_sizes=[5, 10])
-    
-    # Keep a copy of non-normalized data for visualization
-    train_df_original = train_df.copy()
-    
-    train_df, feature_columns = preprocessing.normalize_data(train_df, test_df)
-    
-    return train_df, train_df_original, feature_columns
+    train_part, val_part, test_part, feature_columns = preprocessing.prepare_datasets(train_df, test_df, rul_df)
+
+    return train_part, test_part, test_df, feature_columns
 
 with st.spinner("Loading and preprocessing data..."):
-    train_df, train_df_original, feature_columns = load_and_preprocess_data()
+    train_part, test_part, test_raw, feature_columns = load_and_preprocess_data()
 
 # --- Model Training ---
 @st.cache_resource
-def train_models(df, feature_cols):
-    X = df[feature_cols]
-    y = df['failure_imminent']
-    
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=config.RANDOM_STATE, stratify=y
-    )
-    
-    rf_model = models.train_random_forest(X_train, y_train)
-    xgb_model = models.train_xgboost(X_train, y_train)
-    
-    return rf_model, xgb_model, X_test, y_test
+def train_models(_df, _feature_cols):  # Leading underscores: Streamlit does not hash these
+    X_train, y_train, engines = _df[_feature_cols], _df['failure_imminent'], _df['unit_number']
+    rf_model = models.train_random_forest(X_train, y_train, engines)
+    xgb_model = models.train_xgboost(X_train, y_train, engines)
+    return rf_model, xgb_model
 
 with st.spinner("Training models (this may take a moment)..."):
-    rf_model, xgb_model, X_test, y_test = train_models(train_df, feature_columns)
+    rf_model, xgb_model = train_models(train_part, feature_columns)
+
+# Results are shown on the official test engines, which the models never saw.
+X_test, y_test = test_part[feature_columns], test_part['failure_imminent']
 
 # --- Sidebar ---
 st.sidebar.header("Settings")
@@ -70,8 +56,8 @@ results_df = X_test.copy()
 results_df['Actual'] = y_test
 results_df['Predicted'] = predictions
 results_df['Probability'] = probabilities
-results_df['Unit'] = train_df.loc[X_test.index, 'unit_number']
-results_df['Time_Cycle'] = train_df.loc[X_test.index, 'time_cycles']
+results_df['Unit'] = test_part['unit_number']
+results_df['Time_Cycle'] = test_part['time_cycles']
 
 # --- Metrics Section ---
 st.header("Model Performance")
@@ -103,7 +89,8 @@ if not alerts.empty:
     selected_unit = st.selectbox("Select Unit to Inspect", alerts['Unit'].unique())
     
     if selected_unit:
-        unit_data = train_df_original[train_df_original['unit_number'] == selected_unit]
+        unit_data = test_raw[test_raw['unit_number'] == selected_unit].copy()
+        unit_data['failure_imminent'] = test_part.loc[unit_data.index, 'failure_imminent']
         
         # Plot sensor data
         st.write(f"Sensor Data for Unit {selected_unit}")
