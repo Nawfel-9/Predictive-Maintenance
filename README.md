@@ -22,7 +22,7 @@ Sensors of one engine over its life (a), and the prediction for an engine the mo
 
 All 20 validation engines are announced before they fail, 29 cycles ahead for the median engine. The two models are equivalent: changing the random seed moves the scores more than changing the model.
 
-> The older `report.pdf` in this repository gives an F1 of 0.96. It was measured on engines also present in the training data and should not be used. The [method chapter](https://nawfel-9.github.io/Predictive-Maintenance/report/method/) explains the mistake.
+> The first report of this project, a PDF now removed, gave an F1 of 0.96. It was measured on engines also present in the training data and should not be used. The [method chapter](https://nawfel-9.github.io/Predictive-Maintenance/report/method/) explains the mistake.
 
 ## Quick start
 
