@@ -3,23 +3,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-@pytest.fixture
-def modules(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # config.py creates folders in the working directory
-    import config
-    import data_loader
-    import main
-    import preprocessing
-    (tmp_path / "results").mkdir(exist_ok=True)
-    return config, data_loader, main, preprocessing
+import config
+import data_loader
+import main
+import preprocessing
 
 
-def engines(config, count, truncate, seed):
+def engines(count, truncate, seed):
     rng = np.random.default_rng(seed)
     rows, rul = [], []
     for unit in range(1, count + 1):
@@ -36,41 +29,44 @@ def engines(config, count, truncate, seed):
     return frame, pd.DataFrame({"RUL": rul})
 
 
-def test_no_engine_is_in_two_sets_and_scaler_uses_training_only(modules):
-    config, _, _, preprocessing = modules
-    train, _ = engines(config, 20, False, 0)
-    test, rul = engines(config, 10, True, 1)
-    train_part, val_part, test_part, features = preprocessing.prepare_datasets(train, test, rul)
+def test_no_engine_is_in_two_sets_and_scaling_uses_training_only():
+    train, _ = engines(20, False, 0)
+    test, rul = engines(10, True, 1)
+    train_part, val_part, test_part = preprocessing.prepare_datasets(train, test, rul)
+    features = preprocessing.feature_columns(train_part)
     assert not set(train_part["unit_number"]) & set(val_part["unit_number"])
     assert len(train_part) + len(val_part) == len(train)
     assert np.allclose(train_part[features].mean(), 0, atol=1e-6)
     assert not np.allclose(val_part[features].mean(), 0, atol=1e-6)
-    last = test_part.groupby("unit_number")["RUL"].last()
-    assert last.tolist() == rul["RUL"].tolist()
 
 
-def test_features_do_not_use_future_rows(modules):
-    config, _, _, preprocessing = modules
-    frame, _ = engines(config, 2, False, 0)
+def test_labels_count_the_cycles_left():
+    train, _ = engines(3, False, 0)
+    test, rul = engines(3, True, 1)
+    assert preprocessing.add_labels(train).groupby("unit_number")["RUL"].last().tolist() == [0, 0, 0]
+    labelled = preprocessing.add_labels(test, dict(zip([1, 2, 3], rul["RUL"])))
+    assert labelled.groupby("unit_number")["RUL"].last().tolist() == rul["RUL"].tolist()
+    assert (labelled["failure_imminent"] == (labelled["RUL"] <= config.FAILURE_THRESHOLD)).all()
+
+
+def test_features_do_not_use_future_rows():
+    frame, _ = engines(2, False, 0)
     full = preprocessing.create_features(frame)
-    cut = preprocessing.create_features(frame.iloc[:50])
-    pd.testing.assert_frame_equal(full.iloc[:50], cut)
+    pd.testing.assert_frame_equal(full.iloc[:50], preprocessing.create_features(frame.iloc[:50]))
 
 
-def test_missing_values_stay_within_an_engine(modules):
-    config, _, _, preprocessing = modules
-    frame, _ = engines(config, 2, False, 0)
-    first_of_second = frame.index[frame["unit_number"] == 2][0]
-    frame.loc[first_of_second, "s_1"] = np.nan
-    filled, _ = preprocessing.handle_missing_values(frame, frame)
-    assert filled.loc[first_of_second, "s_1"] == frame.loc[first_of_second + 1, "s_1"]
+def test_features_do_not_mix_engines():
+    frame, _ = engines(2, False, 0)
+    second = frame[frame["unit_number"] == 2]
+    full = preprocessing.create_features(frame)
+    pd.testing.assert_frame_equal(full.loc[second.index], preprocessing.create_features(second))
 
 
-def test_main_runs(modules, monkeypatch, capsys):
-    config, data_loader, main, _ = modules
-    train, _ = engines(config, 20, False, 0)
-    test, rul = engines(config, 10, True, 1)
+def test_main_runs(tmp_path, monkeypatch, capsys):
+    train, _ = engines(20, False, 0)
+    test, rul = engines(10, True, 1)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(data_loader, "load_data", lambda: (train, test, rul))
     main.main()
-    assert "OFFICIAL TEST SET" in capsys.readouterr().out
-    assert Path("results/test_last_cycle_metrics.csv").exists()
+    assert "Official test, last cycle of each engine" in capsys.readouterr().out
+    assert len(pd.read_csv("results/test_last_cycle_metrics.csv")) == 2

@@ -6,8 +6,6 @@ Run from the project root, with the NASA files in data/ (see the README).
 Prints the tables of the results chapter and writes docs/src/data/results.json.
 """
 
-import contextlib
-import io
 import json
 import sys
 from pathlib import Path
@@ -24,13 +22,7 @@ import data_loader
 import models
 import preprocessing
 
-TARGET = "failure_imminent"
-TRAINERS = {"Random Forest": models.train_random_forest, "XGBoost": models.train_xgboost}
-
-
-def quiet(function, *args):
-    with contextlib.redirect_stdout(io.StringIO()):
-        return function(*args)
+TARGET = models.TARGET
 
 
 def scores(y, probability):
@@ -42,14 +34,15 @@ def scores(y, probability):
 
 
 def main():
-    raw_train, raw_test, rul = quiet(data_loader.load_data)
-    train, val, test, features = quiet(preprocessing.prepare_datasets, raw_train, raw_test, rul)
+    raw_train, raw_test, rul = data_loader.load_data()
+    train, val, test = preprocessing.prepare_datasets(raw_train, raw_test, rul)
+    features = preprocessing.feature_columns(train)
     last = ~test["unit_number"].duplicated(keep="last")
     results = {"scores": {}, "leak": {}, "threshold": {}, "importance": {}}
     probability = {}
-    for name, trainer in TRAINERS.items():
-        model = quiet(trainer, train[features], train[TARGET], train["unit_number"])
-        p = {k: model.predict_proba(part[features])[:, 1] for k, part in (("val", val), ("test", test))}
+    for name in models.MODELS:
+        model = models.train(name, train)
+        p = {k: models.failure_probability(model, part) for k, part in (("val", val), ("test", test))}
         probability[name] = p
         results["scores"][name] = {
             "validation": scores(val[TARGET], p["val"]), "all": scores(test[TARGET], p["test"]),
@@ -67,11 +60,10 @@ def main():
         ]
 
     # The mistake of the first version: rows of one engine in both sets
-    labelled = quiet(lambda: preprocessing.create_features(preprocessing.create_binary_target(preprocessing.calculate_rul(raw_train))))
+    labelled = preprocessing.create_features(preprocessing.add_labels(raw_train))
     a, b = train_test_split(labelled, test_size=0.2, random_state=config.RANDOM_STATE, stratify=labelled[TARGET])
-    for name, trainer in TRAINERS.items():
-        model = quiet(trainer, a[features], a[TARGET], a["unit_number"])
-        results["leak"][name] = scores(b[TARGET], model.predict_proba(b[features])[:, 1])
+    for name in models.MODELS:
+        results["leak"][name] = scores(b[TARGET], models.failure_probability(models.train(name, a), b))
 
     # Alarm: three cycles in a row above 0.5. Validation engines run until failure.
     val = val.assign(p=probability["XGBoost"]["val"])

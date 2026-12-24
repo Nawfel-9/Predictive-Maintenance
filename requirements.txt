@@ -1,18 +1,10 @@
-# Predictive Maintenance System - Requirements
-# ==============================================
-
-# Machine Learning
+pandas
 scikit-learn
 xgboost
-
-# Core Data Science
-pandas
-scipy
-
-# Visualization
-matplotlib
-seaborn
 
 # Dashboard
 streamlit
 plotly
+
+# Tests
+pytest

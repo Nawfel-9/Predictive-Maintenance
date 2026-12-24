@@ -1,147 +1,83 @@
-"""
-Data preprocessing and feature engineering module
-"""
+"""From the raw measurements to the tables given to the models."""
 import pandas as pd
-import numpy as np
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.preprocessing import StandardScaler
+
 import config
 
-def handle_missing_values(train_df, test_df):
-    """Check and fill missing values"""
-    print("\nChecking for Missing Values...")
-    missing_train = train_df.isnull().sum().sum()
-    missing_test = test_df.isnull().sum().sum()
-    print(f"Missing values in training data: {missing_train}")
-    print(f"Missing values in test data: {missing_test}")
+WINDOWS = (5, 10)
 
-    # Fill missing values within each engine (forward fill, then backward fill)
-    if missing_train > 0 or missing_test > 0:
-        train_df, test_df = _fill_within_engine(train_df), _fill_within_engine(test_df)
-        print("✓ Missing values handled using forward/backward fill")
-    
-    return train_df, test_df
 
-def _fill_within_engine(df):
-    df = df.copy()
-    columns = [col for col in df.columns if col != 'unit_number']
-    df[columns] = df.groupby('unit_number')[columns].ffill()
-    df[columns] = df.groupby('unit_number')[columns].bfill()
-    return df
-
-def calculate_rul(df):
-    """Calculate RUL for each engine cycle"""
-    print("\nCalculating Remaining Useful Life (RUL)...")
-    max_cycles = df.groupby('unit_number')['time_cycles'].max()
-    df = df.merge(max_cycles.to_frame('max_cycles'), on='unit_number')
-    df['RUL'] = df['max_cycles'] - df['time_cycles']
-    df.drop('max_cycles', axis=1, inplace=True)
-    print(f"RUL range: {df['RUL'].min()} to {df['RUL'].max()} cycles")
-    return df
-
-def create_binary_target(df):
-    """Create Binary Classification Target (Failure within threshold)"""
-    print("\nCreating Binary Classification Target...")
-    
-    df['failure_imminent'] = (df['RUL'] <= config.FAILURE_THRESHOLD).astype(int)
-    print(f"Failure threshold: {config.FAILURE_THRESHOLD} cycles")
-    print(f"Class distribution:")
-    print(f"  - No imminent failure (0): {(df['failure_imminent'] == 0).sum():,} ({100*(df['failure_imminent'] == 0).mean():.1f}%)")
-    print(f"  - Imminent failure (1): {(df['failure_imminent'] == 1).sum():,} ({100*(df['failure_imminent'] == 1).mean():.1f}%)")
-    return df
-
-def create_features(df, window_sizes=[5, 10]):
+def add_labels(df, cycles_left_at_end=0):
     """
-    Create advanced features from sensor data:
-    - Rolling statistics (mean, std, min, max)
-    - Temporal trends (rate of change)
-    - Polynomial features
+    Adds RUL, the number of cycles left, and failure_imminent.
+
+    Training engines run until they fail, so 0 cycles are left after their last row.
+    Test engines stop earlier: cycles_left_at_end then gives a number for each engine.
     """
-    print("Creating rolling statistics and temporal features...")
-    df_features = df.copy()
-    
-    # Group by unit for rolling calculations
-    grouped = df_features.groupby('unit_number')
-    
-    for sensor in config.SENSOR_COLUMNS:
-        # Rolling statistics
-        for window in window_sizes:
-            df_features[f'{sensor}_rolling_mean_{window}'] = grouped[sensor].transform(
-                lambda x: x.rolling(window=window, min_periods=1).mean()
-            )
-            df_features[f'{sensor}_rolling_std_{window}'] = grouped[sensor].transform(
-                lambda x: x.rolling(window=window, min_periods=1).std()
-            )
-        
-        # Rate of change (difference)
-        df_features[f'{sensor}_diff'] = grouped[sensor].transform(lambda x: x.diff().fillna(0))
-        
-        # Exponential moving average
-        df_features[f'{sensor}_ema'] = grouped[sensor].transform(
-            lambda x: x.ewm(span=10, adjust=False).mean()
-        )
-    
-    # The first cycle of an engine has no spread yet, so its rolling std is 0.
-    # Filling from the next row would use a future measurement.
-    df_features = df_features.fillna(0)
-    
-    return df_features
+    last_cycle = df.groupby("unit_number")["time_cycles"].transform("max")
+    if not isinstance(cycles_left_at_end, int):
+        cycles_left_at_end = df["unit_number"].map(cycles_left_at_end)
+    rul = last_cycle - df["time_cycles"] + cycles_left_at_end
+    return df.assign(RUL=rul, failure_imminent=(rul <= config.FAILURE_THRESHOLD).astype(int))
 
-def add_test_labels(test_df, rul_df):
-    """Label the official test set, whose engines stop before they fail.
 
-    rul_df holds, for each engine in order, the cycles left after its last row.
+def create_features(df):
     """
-    test_df = test_df.copy()
-    units = test_df['unit_number'].drop_duplicates()
-    if len(units) != len(rul_df):
-        raise ValueError(f"{len(units)} test engines but {len(rul_df)} RUL values")
-    rul_at_end = test_df['unit_number'].map(dict(zip(units, rul_df['RUL'])))
-    last_cycle = test_df.groupby('unit_number')['time_cycles'].transform('max')
-    test_df['RUL'] = rul_at_end + last_cycle - test_df['time_cycles']
-    test_df['failure_imminent'] = (test_df['RUL'] <= config.FAILURE_THRESHOLD).astype(int)
-    return test_df
+    Adds, for each sensor, its recent mean and spread, its last change and its smoothed value.
 
-def get_feature_columns(df):
-    """Return the model input columns (identifiers and targets excluded)"""
-    exclude_cols = ['unit_number', 'time_cycles', 'RUL', 'failure_imminent']
-    return [col for col in df.columns if col not in exclude_cols]
+    Only the current and earlier cycles of the same engine are used.
+    """
+    sensors = df[config.SENSOR_COLUMNS]
+    engines = sensors.groupby(df["unit_number"])
+    added = {}
+    for window in WINDOWS:
+        rolling = engines.rolling(window, min_periods=1)
+        added[f"rolling_mean_{window}"] = rolling.mean().droplevel(0)
+        added[f"rolling_std_{window}"] = rolling.std().droplevel(0)
+    added["diff"] = engines.diff()
+    added["ema"] = engines.ewm(span=10, adjust=False).mean().droplevel(0)
+    features = {
+        f"{sensor}_{name}": values[sensor] for sensor in config.SENSOR_COLUMNS for name, values in added.items()
+    }
+    # The first cycle of an engine has no change and no spread yet: they are 0.
+    return pd.concat([df, pd.DataFrame(features).fillna(0)], axis=1)
+
+
+def feature_columns(df):
+    """The inputs of the models, without identifiers and answers."""
+    return [column for column in df.columns if column not in ("unit_number", "time_cycles", "RUL", "failure_imminent")]
+
 
 def split_by_engine(df, test_size=0.2):
-    """Split so that every engine is entirely in one of the two sets.
+    """
+    Splits so that every engine is entirely in one of the two sets.
 
-    Neighbouring cycles of an engine are nearly identical (and share rolling
-    windows), so splitting by row would put near-copies of the training rows
-    in the validation set.
+    Neighbouring cycles of an engine are nearly identical, so splitting by row would
+    put near-copies of the training rows in the validation set.
     """
     splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=config.RANDOM_STATE)
-    train_idx, val_idx = next(splitter.split(df, groups=df['unit_number']))
-    return df.iloc[train_idx].copy(), df.iloc[val_idx].copy()
+    train, validation = next(splitter.split(df, groups=df["unit_number"]))
+    return df.iloc[train].copy(), df.iloc[validation].copy()
 
-def normalize_data(train_df, *other_dfs):
-    """Scale features with statistics from the training engines only"""
-    print("\nNormalizing Data...")
-    feature_columns = get_feature_columns(train_df)
-    scaler = StandardScaler().fit(train_df[feature_columns])
 
-    scaled = []
-    for df in (train_df, *other_dfs):
-        df = df.copy()
-        df[feature_columns] = scaler.transform(df[feature_columns])
-        scaled.append(df)
+def scale(train, *others):
+    """
+    Centers each feature, with the statistics of the training engines only.
 
-    print("✓ Data normalized using StandardScaler (fitted on training engines)")
-    return (*scaled, feature_columns)
+    The models compare 32-bit numbers. Without this, small changes of a sensor around a
+    large value, such as 2388.02 and 2388.03, would be partly lost.
+    """
+    columns = feature_columns(train)
+    scaler = StandardScaler().fit(train[columns])
+    return [df.assign(**dict(zip(columns, scaler.transform(df[columns]).T))) for df in (train, *others)]
+
 
 def prepare_datasets(train_df, test_df, rul_df):
-    """Run the full preprocessing pipeline.
-
-    Returns (train, validation, official test, feature columns).
-    """
-    train_df, test_df = handle_missing_values(train_df, test_df)
-    train_df = create_binary_target(calculate_rul(train_df))
-    test_df = add_test_labels(test_df, rul_df)
-    train_df = create_features(train_df, window_sizes=[5, 10])
-    test_df = create_features(test_df, window_sizes=[5, 10])
-    train_part, val_part = split_by_engine(train_df)
-    return normalize_data(train_part, val_part, test_df)
+    """Returns the training, validation and official test sets, with labels and scaled features."""
+    test_engines = test_df["unit_number"].drop_duplicates()
+    if len(test_engines) != len(rul_df):
+        raise ValueError(f"{len(test_engines)} test engines but {len(rul_df)} RUL values")
+    train, validation = split_by_engine(create_features(add_labels(train_df)))
+    test = create_features(add_labels(test_df, dict(zip(test_engines, rul_df["RUL"]))))
+    return scale(train, validation, test)

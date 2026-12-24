@@ -41,7 +41,7 @@ The first run downloads the data from NASA. If that fails, download [CMAPSSData.
 | Path | Content |
 |---|---|
 | `preprocessing.py` | labels, features, split by engine |
-| `models.py`, `evaluation.py` | random forest, XGBoost and their scores |
+| `models.py` | random forest, XGBoost and their scores |
 | `main.py`, `dashboard.py` | the complete run, and the Streamlit interface |
 | `tests/` | checks that no engine is in two sets |
 | `docs/` | source of the report; `docs/evaluation/evaluate.py` repeats the measurements |

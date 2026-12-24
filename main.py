@@ -1,120 +1,63 @@
+"""Trains the two models and measures them. The tables are saved in results/.
+
+    python main.py
 """
-Predictive Maintenance System using NASA Turbofan Engine Degradation Dataset (C-MAPSS)
-Main execution script
-"""
-import warnings
-import time
-from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+from sklearn.metrics import confusion_matrix
 
 import config
 import data_loader
-import preprocessing
 import models
-import evaluation
+from preprocessing import feature_columns, prepare_datasets
 
-warnings.filterwarnings('ignore')
 
 def main():
-    print("=" * 80)
-    print("PREDICTIVE MAINTENANCE SYSTEM")
-    print("NASA Turbofan Engine Degradation Dataset (C-MAPSS)")
-    print("=" * 80)
+    results = Path(config.RESULTS_FOLDER)
+    results.mkdir(exist_ok=True)
 
-    # 1. Data Loading
-    print("\n" + "=" * 80)
-    print("SECTION 1: DATA LOADING AND EXPLORATION")
-    print("=" * 80)
-    train_df, test_df, rul_df = data_loader.load_data()
-    data_loader.print_data_stats(train_df, test_df)
+    train, validation, test = prepare_datasets(*data_loader.load_data())
+    for name, data in (("Training", train), ("Validation", validation), ("Official test", test)):
+        print(f"{name}: {len(data):,} cycles from {data['unit_number'].nunique()} engines, "
+              f"{data[models.TARGET].mean():.1%} close to a failure")
+    print(f"Features: {len(feature_columns(train))}")
 
-    # 2. Data Preprocessing
-    print("\n" + "=" * 80)
-    print("SECTION 2: DATA PREPROCESSING")
-    print("=" * 80)
-    
-    train_part, val_part, test_part, feature_columns = preprocessing.prepare_datasets(train_df, test_df, rul_df)
+    trained = {}
+    for name in models.MODELS:
+        print(f"\nTraining: {name}")
+        trained[name] = models.train(name, train)
+        folds = models.cross_validate(trained[name], train)
+        print(f"F1 on 5 groups of engines: {folds.mean():.3f} (from {folds.min():.3f} to {folds.max():.3f})")
 
-    print(f"✓ Features created!")
-    print(f"  - Total features after engineering: {len(feature_columns)}")
+    last_cycles = test.groupby("unit_number").tail(1)
+    tables = {}
+    for title, data, file in (
+        ("Validation engines", validation, "validation_metrics.csv"),
+        ("Official test, all cycles", test, "model_metrics.csv"),
+        ("Official test, last cycle of each engine", last_cycles, "test_last_cycle_metrics.csv"),
+    ):
+        table = pd.DataFrame({
+            name: models.score(data[models.TARGET], models.failure_probability(model, data))
+            for name, model in trained.items()
+        }).T.rename_axis("Model")
+        table.to_csv(results / file)
+        tables[title] = table
+        print(f"\n{title}\n{table.round(3).to_string()}")
 
-    # 3. Train-Validation Split
-    print("\n" + "=" * 80)
-    print("SECTION 3: DATA SPLITTING (BY ENGINE)")
-    print("=" * 80)
+    # The test set must not be used to choose, otherwise its score would be too good.
+    print(f"\nBest model on the validation engines: {tables['Validation engines']['F1-Score'].idxmax()}")
 
-    X_train, y_train = train_part[feature_columns], train_part['failure_imminent']
-    X_val, y_val = val_part[feature_columns], val_part['failure_imminent']
-    X_test, y_test = test_part[feature_columns], test_part['failure_imminent']
-    is_last_cycle = ~test_part['unit_number'].duplicated(keep='last')
+    for name, model in trained.items():
+        predicted = models.failure_probability(model, test) >= 0.5
+        (right_rest, false_alarms), (missed, right_alarms) = confusion_matrix(test[models.TARGET], predicted)
+        print(f"\n{name}, official test, all cycles: {right_alarms} right alarms, {false_alarms} false alarms, "
+              f"{missed} missed, {right_rest} rightly quiet")
+        importance = pd.Series(model.feature_importances_, feature_columns(train), name="importance")
+        importance = importance.sort_values(ascending=False).rename_axis("feature")
+        importance.to_csv(results / f"{name.lower().replace(' ', '_')}_feature_importance.csv")
+        print(f"Most useful features: {', '.join(importance.index[:5])}")
 
-    print(f"\nData Split Results:")
-    print(f"{'─' * 40}")
-    for name, part in [('Training set', train_part), ('Validation set', val_part), ('Official test set', test_part)]:
-        print(f"{name}: {len(part):,} samples from {part['unit_number'].nunique()} engines")
-
-    # 4. Model Implementation
-    print("\n" + "=" * 80)
-    print("SECTION 4: MODEL IMPLEMENTATION")
-    print("=" * 80)
-    
-    val_results = {}
-    results = {}
-    last_cycle_results = {}
-    training_times = {}
-    
-    # Random Forest
-    start_time = time.time()
-    rf_model = models.train_random_forest(X_train, y_train, train_part['unit_number'])
-    training_times['Random Forest'] = time.time() - start_time
-    
-    # XGBoost
-    start_time = time.time()
-    xgb_model = models.train_xgboost(X_train, y_train, train_part['unit_number'])
-    training_times['XGBoost'] = time.time() - start_time
-
-    for name, model in [('Random Forest', rf_model), ('XGBoost', xgb_model)]:
-        val_results[name] = models.evaluate_model_predictions(model, X_val, y_val)
-        results[name] = models.evaluate_model_predictions(model, X_test, y_test)
-        last_cycle_results[name] = models.evaluate_model_predictions(
-            model, X_test[is_last_cycle], y_test[is_last_cycle]
-        )
-
-    # 5. Model Evaluation
-    print("\n" + "=" * 80)
-    print("SECTION 5: MODEL EVALUATION")
-    print("=" * 80)
-    
-    evaluation.print_performance_comparison(
-        val_results, 'VALIDATION ENGINES (20% OF TRAINING ENGINES)', 'validation_metrics.csv')
-    evaluation.print_performance_comparison(
-        results, 'OFFICIAL TEST SET, ALL CYCLES', 'model_metrics.csv')
-    evaluation.print_performance_comparison(
-        last_cycle_results, 'OFFICIAL TEST SET, LAST CYCLE OF EACH ENGINE', 'test_last_cycle_metrics.csv')
-    evaluation.print_classification_reports(results, y_test)
-    evaluation.print_confusion_matrices(results, y_test)
-    
-    # Best model selection (on validation engines, so the test set stays untouched)
-    best_model = 'XGBoost' if val_results['XGBoost']['f1'] > val_results['Random Forest']['f1'] else 'Random Forest'
-    print(f"\n✓ Best model based on validation F1-Score: {best_model}")
-
-    # 6. Model Explainability
-    print("\n" + "=" * 80)
-    print("SECTION 6: MODEL EXPLAINABILITY")
-    print("=" * 80)
-    
-    evaluation.analyze_feature_importance(rf_model, feature_columns, 'Random Forest')
-    evaluation.analyze_feature_importance(xgb_model, feature_columns, 'XGBoost')
-
-    # 7. Final Summary
-    evaluation.print_final_summary(results, best_model, X_train, X_test, feature_columns)
-    
-    print("\n" + "=" * 80)
-    print("TRAINING TIME ESTIMATION")
-    print("=" * 80)
-    for model_name, duration in training_times.items():
-        print(f"{model_name}: {duration:.2f} seconds")
-    
-    print(f"\nExecution completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
 if __name__ == "__main__":
     main()
