@@ -1,68 +1,55 @@
-# Predictive Maintenance System
+# Predictive Maintenance
 
-This project implements a predictive maintenance system using the NASA Turbofan Engine Degradation Dataset (C-MAPSS).
+Predicts whether a turbofan engine will fail within the next 30 flights, from its sensors. Trained on the NASA C-MAPSS dataset.
 
-## Project Structure
+**[Read the project report](https://nawfel-9.github.io/Predictive-Maintenance/)** · [Lire le rapport en français](https://nawfel-9.github.io/Predictive-Maintenance/fr/)
 
-- `main.py`: Main execution script for training and evaluation.
-- `dashboard.py`: Streamlit interactive dashboard for visualizing alerts.
-- `data_loader.py`: Data loading utilities.
-- `preprocessing.py`: Data preprocessing and feature engineering.
-- `models.py`: Model definitions (Random Forest, XGBoost).
-- `evaluation.py`: Evaluation metrics and reporting.
-- `config.py`: Configuration settings.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview-dark.png">
+  <img src="docs/preview-light.png" alt="Sensors of an engine drifting at the end of its life, and the failure probability rising before the failure">
+</picture>
 
-## Evaluation
+Sensors of one engine over its life (a), and the prediction for an engine the model had never seen (b).
 
-- Training and validation sets contain different engines. Cross-validation is also grouped by engine.
-- The scaler is fitted on the training engines only.
-- Final metrics come from the official C-MAPSS test set (`test_FD001.txt` with `RUL_FD001.txt`), on all cycles and on the last cycle of each engine.
-
-**The scores in the PDF report (F1 of 0.96 for XGBoost and 0.92 for Random Forest) should not be relied on.** They came from an earlier version that split the data by row, so cycles of the same engine were in both the training and the test set. The corrected scores are below.
-
-### Results (FD001)
-
-The task is to predict whether an engine will fail within 30 cycles.
+## Results
 
 | Evaluated on | Model | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
-| Official test set, all cycles | Random Forest | 0.704 | 0.759 | 0.730 | 0.993 |
-| | XGBoost | 0.786 | 0.720 | 0.752 | 0.995 |
-| Official test set, last cycle of each engine | Random Forest | 0.957 | 0.880 | 0.917 | 0.988 |
+| Official test, last cycle of each engine | Random forest | 0.957 | 0.880 | **0.917** | 0.988 |
 | | XGBoost | 0.955 | 0.840 | 0.894 | 0.991 |
-| Validation engines (20 of the 100 training engines) | Random Forest | 0.814 | 0.932 | 0.869 | 0.992 |
-| | XGBoost | 0.853 | 0.892 | 0.872 | 0.992 |
+| Official test, all cycles | Random forest | 0.704 | 0.759 | 0.730 | 0.993 |
+| | XGBoost | 0.786 | 0.720 | **0.752** | 0.995 |
 
-- **All cycles** is the harder test: only 332 of its 13,096 rows (2.5%) are within 30 cycles of failure, against about 15% in the training data. Accuracy is about 0.99 there, but always answering "no failure" would already score 0.975.
-- **Last cycle** covers only 100 engines, 25 of them close to failure, so one engine changes recall by 0.04.
-- The two models perform about the same. Changing the random seed moves F1 by up to 0.03 on all cycles and 0.07 on the last cycle.
+All 20 validation engines are announced before they fail, 29 cycles ahead for the median engine. The two models are equivalent: changing the random seed moves the scores more than changing the model.
 
-Measured with scikit-learn 1.9.1, XGBoost 3.1.2 and pandas 3.1.2. Other versions can give slightly different numbers.
+> The older `report.pdf` in this repository gives an F1 of 0.96. It was measured on engines also present in the training data and should not be used. The [method chapter](https://nawfel-9.github.io/Predictive-Maintenance/report/method/) explains the mistake.
 
-## How to Run
-
-### 1. Install Dependencies
+## Quick start
 
 ```bash
+git clone https://github.com/Nawfel-9/Predictive-Maintenance
+cd Predictive-Maintenance
 pip install -r requirements.txt
+python main.py                 # train and evaluate
+streamlit run dashboard.py     # interactive dashboard
 ```
 
-### 2. Download the Data
+The first run downloads the data from NASA. If that fails, download [CMAPSSData.zip](https://data.nasa.gov/docs/legacy/CMAPSSData.zip) and place `train_FD001.txt`, `test_FD001.txt` and `RUL_FD001.txt` in `data/`.
 
-Download [CMAPSSData.zip](https://data.nasa.gov/docs/legacy/CMAPSSData.zip) from NASA and put `train_FD001.txt`, `test_FD001.txt` and `RUL_FD001.txt` in a `data/` folder.
+## Structure
 
-### 3. Run the Main Pipeline
+| Path | Content |
+|---|---|
+| `preprocessing.py` | labels, features, split by engine |
+| `models.py`, `evaluation.py` | random forest, XGBoost and their scores |
+| `main.py`, `dashboard.py` | the complete run, and the Streamlit interface |
+| `tests/` | checks that no engine is in two sets |
+| `docs/` | source of the report; `docs/evaluation/evaluate.py` repeats the measurements |
 
-To train models and see evaluation metrics in the console:
+## Documentation
 
-```bash
-python main.py
-```
+- **[Project report](https://nawfel-9.github.io/Predictive-Maintenance/)**, in English and [French](https://nawfel-9.github.io/Predictive-Maintenance/fr/): method, figures, measured results and limits.
 
-### 4. Run the Dashboard
+## Authors
 
-To launch the interactive dashboard:
-
-```bash
-streamlit run dashboard.py
-```
+Fatima Ezzahrae Akebli, [Naoufal El Khamkhoumi](https://github.com/Nawfel-9), Hachim Bouabdillah, Abdellah Baqua, Halima Elfilali Ech-Chafiq.

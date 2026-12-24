@@ -1,0 +1,26 @@
+---
+title: Can sensors announce an engine failure?
+description: Predicting failures of turbofan engines with the NASA C-MAPSS dataset.
+---
+import Overview from '../../components/figures/Overview.astro';
+
+<p class="byline">Fatima Ezzahrae Akebli, Naoufal El Khamkhoumi, Hachim Bouabdillah, Abdellah Baqua, Halima Elfilali Ech-Chafiq</p>
+
+<p class="abstract">A turbofan engine wears slowly, and its sensors drift long before it stops. This project trains two models on simulated NASA engines to answer one question after every flight: will this engine fail within the next 30 cycles?</p>
+
+<Overview>Sensors of one engine over its whole life (a), and the prediction for another engine that the model had never seen (b). One cycle is one flight.</Overview>
+
+## Main results
+
+| Question | Answer |
+|---|---|
+| Is every failure announced? | Yes, for the 20 engines kept for validation. The first alarm comes 15 to 57 cycles before the failure, 29 for the median engine. |
+| How good is it on NASA's official test? | On the last known cycle of 100 engines, the random forest finds 22 of the 25 engines close to failure, with one false alarm. |
+| Which model is better? | Neither. Random forest and XGBoost stay within the variation caused by the random seed. |
+| Why do older versions show higher scores? | They tested on engines seen during training. The report in the repository gives an F1 of 0.96, which should not be used. |
+
+## Where to start
+
+- For the problem and the data, read [Data](./report/data/).
+- For the mistake that inflated the first scores, go to [Method](./report/method/).
+- To run the project or its dashboard, open [Install and run](./guide/use/).

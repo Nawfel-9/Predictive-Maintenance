@@ -1,0 +1,29 @@
+---
+title: Discussion
+description: Ce que montre le projet, ses limites et la suite.
+---
+
+## Ce que le projet a appris
+
+**La division des données compte plus que le modèle.** Passer d’une division par ligne à une division par moteur a changé le F1 de 0,07. Passer d’un modèle à l’autre n’a presque rien changé.
+
+**Une probabilité est plus utile qu’un oui ou non.** Le seuil d’alarme peut suivre le coût d’une inspection et celui d’une panne.
+
+**Des tendances simples suffisent ici.** Des moyennes sur 5 et 10 cycles transforment des capteurs bruités en un signal clair.
+
+## Limites
+
+| Limite | Effet |
+|---|---|
+| Les moteurs sont simulés | De vrais capteurs tombent aussi en panne, dérivent et perdent des valeurs |
+| Une condition de vol, un type de défaut | Les autres parties, FD002 à FD004, sont plus difficiles et n’ont pas été testées |
+| 20 moteurs de validation et 25 moteurs de test critiques | De petits écarts entre modèles ne signifient rien |
+| La limite de 30 cycles est fixe | Un moteur à 31 cycles de la panne compte comme sûr |
+| Les réglages n’ont pas été optimisés | De meilleurs paramètres peuvent exister |
+
+## Suite possible
+
+1. **Prédire le nombre de cycles restants** au lieu d’un oui ou non. Cela permet une comparaison directe avec les résultats publiés sur C-MAPSS.
+2. **Tester FD002 à FD004**, avec plusieurs conditions de vol et défauts.
+3. **Donner un coût au seuil d’alarme**, à partir du prix d’une inspection et d’une panne.
+4. **Estimer l’incertitude** en répétant la division avec d’autres moteurs.

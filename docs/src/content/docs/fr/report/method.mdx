@@ -1,0 +1,47 @@
+---
+title: Méthode
+description: Comment les moteurs sont répartis, et les deux modèles.
+---
+import Leak from '../../../../components/figures/Leak.astro';
+
+## Diviser par moteur, pas par ligne
+
+La première version du projet mélangeait toutes les lignes et en gardait 20 % pour la validation. Cela semble normal, mais deux cycles consécutifs d'un moteur sont presque identiques. Le modèle pouvait reconnaître un moteur déjà vu au lieu d'apprendre les signes d'usure.
+
+<Leak>Le même modèle et les mêmes variables, évalués de deux façons. Scores de XGBoost.</Leak>
+
+La division par ligne donne un F1 de 0,943, et la division par moteur 0,872. **L'écart est une illusion**, car en pratique chaque moteur est nouveau.
+
+Le projet sépare maintenant les moteurs partout :
+
+| Ensemble | Moteurs | Lignes | Rôle |
+|---|---|---|---|
+| Entraînement | 80 | 16 561 | ajuster les modèles et la mise à l'échelle |
+| Validation | 20 | 4 070 | comparer les modèles |
+| Test officiel | 100 | 13 096 | les scores finaux |
+
+La validation croisée suit la même règle, par groupes de moteurs.
+
+## Deux modèles
+
+Les deux sont des ensembles d'arbres de décision, adaptés aux tableaux de mesures et faciles à préparer.
+
+| | Forêt aléatoire | XGBoost |
+|---|---|---|
+| Principe | beaucoup d'arbres indépendants qui votent | des arbres ajoutés un par un, chacun corrigeant les précédents |
+| Arbres | 100 | 150 |
+| Profondeur maximale | 15 | 8 |
+| Pannes rares | les lignes dangereuses pèsent plus | les lignes dangereuses pèsent plus |
+
+Une ligne sur sept est dangereuse à l'entraînement. Sans ce poids, un modèle pourrait les ignorer et sembler tout de même exact.
+
+## Lire les scores
+
+| Score | Question à laquelle il répond |
+|---|---|
+| Précision | Quand l'alarme sonne, a-t-elle souvent raison ? |
+| Rappel | Parmi tous les cycles dangereux, combien sont trouvés ? |
+| F1 | Un seul nombre, élevé seulement si les deux le sont |
+| ROC-AUC | Les cycles dangereux sont-ils classés au-dessus des autres, quel que soit le seuil ? |
+
+**L'exactitude est trompeuse ici.** Sur les lignes de test, ne jamais donner l'alarme serait déjà juste dans 97,5 % des cas.

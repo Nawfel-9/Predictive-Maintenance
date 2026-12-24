@@ -1,0 +1,29 @@
+---
+title: Discussion
+description: What the project shows, its limits and the next steps.
+---
+
+## What was learned
+
+**How the data is divided matters more than the model.** Moving from a split by row to a split by engine changed F1 by 0.07. Moving from one model to the other changed almost nothing.
+
+**A probability is more useful than a yes or no.** The alarm level can follow the cost of an inspection and that of a failure.
+
+**Simple trends are enough here.** Averages over 5 and 10 cycles turn noisy sensors into a clear signal.
+
+## Limits
+
+| Limit | Effect |
+|---|---|
+| The engines are simulated | Real sensors also fail, drift and miss values |
+| One flight condition, one kind of fault | The other parts of the dataset, FD002 to FD004, are harder and were not tested |
+| 20 validation engines and 25 critical test engines | Small differences between models mean nothing |
+| The limit of 30 cycles is fixed | An engine with 31 cycles left counts as safe |
+| Settings were not tuned | Better parameters may exist |
+
+## Next steps
+
+1. **Predict the number of cycles left** instead of yes or no. This allows a direct comparison with published results on C-MAPSS.
+2. **Test on FD002 to FD004**, with several flight conditions and faults.
+3. **Give the alarm level a cost**, to choose it from the price of an inspection and of a failure.
+4. **Estimate the uncertainty** by repeating the split with different engines.

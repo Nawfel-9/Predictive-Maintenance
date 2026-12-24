@@ -1,0 +1,25 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, py } from '../plot';
+const s = data.sensors['1'], n = s.s_4.length;
+const e = data.engines.find((v) => v.lead === 32)!;
+const pad = Array(Math.max(0, 120 - e.p.length)).fill(0), p = [...pad, ...e.p];
+const rows = [['s_4', 'turbine temperature'], ['s_11', 'compressor pressure'], ['s_12', 'fuel flow ratio']] as const;
+const b = { x: 470, y: 62, w: 270, h: 170, hi: 1 }, x30 = 470 + (270 * 89) / 119;
+---
+<Fig n={1} h={270} alt="Three sensors of one engine drift near the end of its life. The model turns them into a failure probability that rises in the last thirty cycles.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">What the sensors show</text>
+    <rect x={0 + (300 * (n - 31)) / n} y="34" width={(300 * 31) / n} height="204" class="tsun" />
+    {rows.map(([k, t], i) => <g><text x="0" y={52 + i * 68} class="s">{t}</text><path d={line(s[k], { x: 0, y: 56 + i * 68, w: 300, h: 44, lo: -2.6, hi: 3.6 })} class="l grid" style="stroke-width:1.2" /></g>)}
+    <path d="M0 238H300" class="l" /><text x="0" y="258" class="s">first flight</text><text x="300" y="258" class="s e">failure, {n} cycles</text>
+    <text x={(300 * (n - 31)) / n - 8} y="48" class="sunt e">last 30 cycles</text>
+    <path d="M320 140H440" class="l" marker-end="url(#a1)" /><text x="380" y="128" class="c">150 features</text><text x="380" y="162" class="s c">random forest</text><text x="380" y="178" class="s c">or XGBoost</text>
+    <text x="456" y="18" class="p">b</text><text x="472" y="18" class="h">Probability of failure within 30 cycles</text>
+    {[0, 0.5, 1].map((v) => <g><path d={`M470 ${py(b, v)}H740`} class={v === 0.5 ? 'l dash' : 'l thin'} style={v === 0.5 ? 'stroke:var(--ink-2)' : ''} /><text x="462" y={py(b, v) + 4} class="s e">{v}</text></g>)}
+    <rect x={x30} y="62" width={740 - x30} height="170" class="tsun" /><path d={line(p, b)} class="l sun" style="stroke-width:2.4" />
+    <path d="M470 232H740" class="l" /><text x="470" y="252" class="s">120 cycles left</text><text x="740" y="252" class="s e">failure</text><text x="476" y="138" class="s">alarm level</text>
+  </Fragment>
+  <slot />
+</Fig>

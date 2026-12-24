@@ -1,0 +1,54 @@
+---
+title: Install and run
+description: Get the NASA data, train the models and open the dashboard.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Get the code**
+
+   ```bash
+   git clone https://github.com/Nawfel-9/Predictive-Maintenance
+   cd Predictive-Maintenance
+   pip install -r requirements.txt
+   ```
+
+2. **Get the data**
+
+   Download [CMAPSSData.zip](https://data.nasa.gov/docs/legacy/CMAPSSData.zip) from NASA. Place `train_FD001.txt`, `test_FD001.txt` and `RUL_FD001.txt` in a folder named `data`. If they are missing, the program tries to download them itself.
+
+3. **Train and evaluate**
+
+   ```bash
+   python main.py
+   ```
+
+   The scores appear in the terminal and are saved in `results/`.
+
+4. **Open the dashboard**
+
+   ```bash
+   streamlit run dashboard.py
+   ```
+
+   It trains the models, then shows the alarms and the sensors of each test engine.
+
+</Steps>
+
+## The code
+
+| File | Role |
+|---|---|
+| `config.py` | sensor names and the limit of 30 cycles |
+| `data_loader.py` | reads the NASA files |
+| `preprocessing.py` | labels, features, split by engine, scaling |
+| `models.py` | the two models and their settings |
+| `evaluation.py` | tables and sensor importance |
+| `main.py` | runs everything in order |
+| `dashboard.py` | Streamlit interface |
+| `tests/` | checks that no engine is in two sets |
+
+To change the warning period, edit `FAILURE_THRESHOLD` in `config.py`.
+
+`python docs/evaluation/evaluate.py` recreates the values used on this site. They were measured with scikit-learn 1.9.1, XGBoost 3.1.2 and pandas 3.1.2; other versions give slightly different numbers.

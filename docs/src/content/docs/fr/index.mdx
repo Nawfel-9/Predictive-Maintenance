@@ -1,0 +1,26 @@
+---
+title: Les capteurs peuvent-ils annoncer une panne ?
+description: Prédire les pannes de turboréacteurs avec les données C-MAPSS de la NASA.
+---
+import Overview from '../../../components/figures/Overview.astro';
+
+<p class="byline">Fatima Ezzahrae Akebli, Naoufal El Khamkhoumi, Hachim Bouabdillah, Abdellah Baqua, Halima Elfilali Ech-Chafiq</p>
+
+<p class="abstract">Un turboréacteur s'use lentement, et ses capteurs dérivent bien avant l'arrêt. Ce projet entraîne deux modèles sur des moteurs simulés par la NASA pour répondre à une question après chaque vol : ce moteur tombera-t-il en panne dans les 30 prochains cycles ?</p>
+
+<Overview>Capteurs d'un moteur pendant toute sa vie (a), et prédiction pour un autre moteur que le modèle n'avait jamais vu (b). Un cycle correspond à un vol.</Overview>
+
+## Résultats principaux
+
+| Question | Réponse |
+|---|---|
+| Chaque panne est-elle annoncée ? | Oui, pour les 20 moteurs gardés pour la validation. La première alarme arrive 15 à 57 cycles avant la panne, 29 pour le moteur médian. |
+| Que vaut-il sur le test officiel de la NASA ? | Sur le dernier cycle connu de 100 moteurs, la forêt aléatoire trouve 22 des 25 moteurs proches de la panne, avec une fausse alarme. |
+| Quel modèle est le meilleur ? | Aucun. La forêt aléatoire et XGBoost restent dans la variation due à la graine aléatoire. |
+| Pourquoi les anciennes versions ont-elles de meilleurs scores ? | Elles testaient sur des moteurs vus pendant l'entraînement. Le rapport du dépôt donne un F1 de 0,96, à ne pas utiliser. |
+
+## Par où commencer
+
+- Pour le problème et les données, lisez [Données](./report/data/).
+- Pour l'erreur qui gonflait les premiers scores, allez à [Méthode](./report/method/).
+- Pour lancer le projet ou son tableau de bord, ouvrez [Installer et lancer](./guide/use/).

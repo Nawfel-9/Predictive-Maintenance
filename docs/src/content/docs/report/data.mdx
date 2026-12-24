@@ -1,0 +1,30 @@
+---
+title: Data
+description: Simulated turbofan engines that run until they fail.
+---
+import Features from '../../../components/figures/Features.astro';
+
+NASA's C-MAPSS dataset simulates turbofan engines from normal operation to failure. This project uses its first part, **FD001**: one flight condition and one kind of fault, the wear of the high-pressure compressor.
+
+| | Training | Official test |
+|---|---|---|
+| Engines | 100 | 100 |
+| Rows, one per cycle | 20,631 | 13,096 |
+| End of the recording | failure | some time before the failure |
+| Close to failure (30 cycles or less) | 15.0% of rows | 2.5% of rows |
+
+Each row holds three operating settings and 21 sensors: temperatures, pressures, speeds and flows. Engines last between 128 and 362 cycles. Six sensors never change in FD001 and carry no information.
+
+## What the model must predict
+
+The remaining life of an engine is the number of cycles left before failure. A cycle is labelled **dangerous** when 30 or fewer remain. The task is therefore a yes or no question for each row.
+
+In the test files, engines stop before failing and NASA provides the true remaining life separately. It is added to the last row and counted backwards for the others.
+
+## From one measurement to seven
+
+A single measurement is noisy. The trend over several cycles says more.
+
+<Features>Static pressure at the compressor outlet, in standard deviations. The average rises clearly while single values jump (a). Every sensor gives the same set of features (b).</Features>
+
+With 21 sensors, seven values each and the three settings, the model receives **150 features**. Each one uses only the current and past cycles of the same engine, never the future.

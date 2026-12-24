@@ -1,0 +1,30 @@
+---
+title: Données
+description: Des turboréacteurs simulés qui tournent jusqu’à la panne.
+---
+import Features from '../../../../components/figures/Features.astro';
+
+Les données C-MAPSS de la NASA simulent des turboréacteurs, du fonctionnement normal à la panne. Ce projet utilise la première partie, **FD001** : une seule condition de vol et un seul type de défaut, l'usure du compresseur haute pression.
+
+| | Entraînement | Test officiel |
+|---|---|---|
+| Moteurs | 100 | 100 |
+| Lignes, une par cycle | 20 631 | 13 096 |
+| Fin de l'enregistrement | la panne | un certain temps avant la panne |
+| Proches de la panne (30 cycles ou moins) | 15,0 % des lignes | 2,5 % des lignes |
+
+Chaque ligne contient trois réglages de vol et 21 capteurs : températures, pressions, vitesses et débits. Les moteurs durent entre 128 et 362 cycles. Six capteurs ne changent jamais dans FD001 et n'apportent aucune information.
+
+## Ce que le modèle doit prédire
+
+La durée de vie restante d'un moteur est le nombre de cycles avant la panne. Un cycle est dit **dangereux** quand il en reste 30 ou moins. La tâche est donc une question oui ou non pour chaque ligne.
+
+Dans les fichiers de test, les moteurs s'arrêtent avant la panne et la NASA fournit à part la vraie durée restante. Elle est ajoutée à la dernière ligne, puis comptée à rebours pour les autres.
+
+## D'une mesure à sept valeurs
+
+Une mesure isolée est bruitée. La tendance sur plusieurs cycles en dit davantage.
+
+<Features>Pression statique à la sortie du compresseur, en écarts-types. La moyenne monte nettement alors que les valeurs isolées sautent (a). Chaque capteur donne le même ensemble de variables (b).</Features>
+
+Avec 21 capteurs, sept valeurs chacun et les trois réglages, le modèle reçoit **150 variables**. Chacune n'utilise que le cycle actuel et les cycles passés du même moteur, jamais le futur.

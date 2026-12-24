@@ -1,0 +1,46 @@
+---
+title: Résultats
+description: L’avance de l’alarme, et les scores sur le test officiel.
+---
+import Warnings from '../../../../components/figures/Warnings.astro';
+import Threshold from '../../../../components/figures/Threshold.astro';
+import Sensors from '../../../../components/figures/Sensors.astro';
+
+## Combien de temps à l'avance l'alarme arrive-t-elle ?
+
+Les 20 moteurs de validation tournent jusqu'à la panne, ce qui permet d'observer toute l'approche. Une alarme compte après trois cycles consécutifs au-dessus de 0,5, pour ne pas réagir à une seule valeur bruitée.
+
+<Warnings>XGBoost sur les 20 moteurs de validation. Chaque ligne est un moteur. Les points marquent la première alarme.</Warnings>
+
+**Chaque moteur est annoncé**, entre 15 et 57 cycles avant sa panne. La médiane est de 29, proche de l'objectif de 30. Le cas dangereux est l'alarme tardive : trois moteurs sont annoncés avec moins de 20 cycles restants.
+
+## Test officiel
+
+| Évalué sur | Modèle | Précision | Rappel | F1 | ROC-AUC |
+|---|---|---|---|---|---|
+| Dernier cycle de chaque moteur | Forêt aléatoire | 0,957 | 0,880 | **0,917** | 0,988 |
+| | XGBoost | 0,955 | 0,840 | 0,894 | 0,991 |
+| Tous les cycles | Forêt aléatoire | 0,704 | 0,759 | 0,730 | 0,993 |
+| | XGBoost | 0,786 | 0,720 | **0,752** | 0,995 |
+| Moteurs de validation | Forêt aléatoire | 0,814 | 0,932 | 0,869 | 0,992 |
+| | XGBoost | 0,853 | 0,892 | **0,872** | 0,992 |
+
+**Le dernier cycle** est la situation réaliste : 100 moteurs en service, une décision pour chacun. Seuls 25 sont proches de la panne ; un seul moteur change donc le rappel de 0,04.
+
+**Tous les cycles** est plus difficile, car seules 332 lignes sur 13 096 sont dangereuses. Avec autant de lignes sûres, quelques alarmes précoces pèsent lourd sur la précision.
+
+Les deux modèles sont équivalents. Changer la graine aléatoire déplace le F1 de 0,03 au plus sur tous les cycles et de 0,07 sur le dernier, plus que l'écart entre eux.
+
+## Choisir le seuil d'alarme
+
+Les modèles donnent une probabilité ; le seuil d'alarme est un choix.
+
+<Threshold>XGBoost sur les moteurs de validation. Le seuil habituel est 0,5.</Threshold>
+
+Une panne manquée coûte beaucoup plus qu'une inspection inutile ; un seuil de 0,2 peut donc être raisonnable. Il trouve 94 % des cycles dangereux, et une alarme sur cinq est fausse.
+
+## Ce que regardent les modèles
+
+<Sensors>Importance additionnée sur toutes les variables d'un même capteur. Les huit plus importants sont affichés.</Sensors>
+
+Les deux modèles s'appuient surtout sur le taux de dilution, la part d'air qui contourne le noyau du moteur. Les suivants décrivent le compresseur et l'air qu'on y prélève, ce qui correspond au défaut simulé. L'importance ne prouve pas une cause : ces capteurs dérivent ensemble, et un modèle peut choisir n'importe lequel.

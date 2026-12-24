@@ -1,0 +1,16 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const names: Record<string, string> = { s_15: 'bypass ratio', s_17: 'bleed enthalpy', s_3: 'compressor temperature', s_21: 'turbine coolant bleed', s_4: 'turbine temperature', s_11: 'compressor pressure', s_9: 'core speed', s_2: 'fan temperature' };
+const keys = Object.keys(names), X = (v: number) => v * 1050;
+const m = [['a', 'Random forest', data.importance['Random Forest'], 180], ['b', 'XGBoost', data.importance.XGBoost, 470]] as const;
+---
+<Fig n={6} h={290} alt="Both models rely mostly on the bypass ratio. XGBoost concentrates on three sensors, the random forest spreads over more.">
+  <Fragment slot="art">
+    {keys.map((k, i) => <text x="164" y={57 + i * 28} class="e">{names[k]}</text>)}
+    {m.map(([l, t, v, o]) => <g><text x={o} y="18" class="p">{l}</text><text x={o + 16} y="18" class="h">{t}</text>
+      {keys.map((k, i) => { const w = X((v as Record<string, number>)[k] ?? 0) * 0.58; return <g><rect x={o} y={42 + i * 28} width={w} height="20" class={i < 3 ? 'fgrid' : 'tgrid'} /><text x={o + w + 6} y={57 + i * 28} class="s">{(((v as Record<string, number>)[k] ?? 0) * 100).toFixed(0)}%</text></g>; })}
+      <path d={`M${o} 34V266`} class="l" /></g>)}
+  </Fragment>
+  <slot />
+</Fig>

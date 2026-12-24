@@ -1,0 +1,46 @@
+---
+title: Results
+description: How early the alarm comes, and the scores on the official test.
+---
+import Warnings from '../../../components/figures/Warnings.astro';
+import Threshold from '../../../components/figures/Threshold.astro';
+import Sensors from '../../../components/figures/Sensors.astro';
+
+## How early does the alarm come?
+
+The 20 validation engines run until failure, so the whole approach can be watched. An alarm is counted after three consecutive cycles above 0.5, which avoids reacting to a single noisy value.
+
+<Warnings>XGBoost on the 20 validation engines. Each line is one engine. Dots mark the first alarm.</Warnings>
+
+**Every engine is announced**, between 15 and 57 cycles before it fails. The median is 29, close to the target of 30. The dangerous case is the late alarm: three engines are announced with fewer than 20 cycles left.
+
+## Official test
+
+| Evaluated on | Model | Precision | Recall | F1 | ROC-AUC |
+|---|---|---|---|---|---|
+| Last cycle of each engine | Random forest | 0.957 | 0.880 | **0.917** | 0.988 |
+| | XGBoost | 0.955 | 0.840 | 0.894 | 0.991 |
+| All cycles | Random forest | 0.704 | 0.759 | 0.730 | 0.993 |
+| | XGBoost | 0.786 | 0.720 | **0.752** | 0.995 |
+| Validation engines | Random forest | 0.814 | 0.932 | 0.869 | 0.992 |
+| | XGBoost | 0.853 | 0.892 | **0.872** | 0.992 |
+
+**Last cycle** is the realistic situation: 100 engines in service, one decision for each. Only 25 are close to failure, so a single engine changes recall by 0.04.
+
+**All cycles** is harder because only 332 of 13,096 rows are dangerous. With so many safe rows, a few early alarms weigh heavily on precision.
+
+The two models are equivalent. Changing the random seed moves F1 by up to 0.03 on all cycles and 0.07 on the last cycle, more than the distance between them.
+
+## Choosing the alarm level
+
+The models return a probability, and the alarm level is a choice.
+
+<Threshold>XGBoost on the validation engines. The usual level is 0.5.</Threshold>
+
+A missed failure costs much more than an unnecessary inspection, so a level of 0.2 can be reasonable. It finds 94% of the dangerous cycles, and one alarm in five is false.
+
+## What the models look at
+
+<Sensors>Importance added up for all features of the same sensor. The eight most important are shown.</Sensors>
+
+Both models rely most on the bypass ratio, the share of air that goes around the core of the engine. The next ones describe the compressor and the air taken from it, which fits the simulated fault. Importance is not proof of a cause: these sensors drift together, and a model may choose any of them.

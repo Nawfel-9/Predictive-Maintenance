@@ -1,0 +1,54 @@
+---
+title: Installer et lancer
+description: Obtenir les données de la NASA, entraîner les modèles et ouvrir le tableau de bord.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Récupérer le code**
+
+   ```bash
+   git clone https://github.com/Nawfel-9/Predictive-Maintenance
+   cd Predictive-Maintenance
+   pip install -r requirements.txt
+   ```
+
+2. **Récupérer les données**
+
+   Téléchargez [CMAPSSData.zip](https://data.nasa.gov/docs/legacy/CMAPSSData.zip) sur le site de la NASA. Placez `train_FD001.txt`, `test_FD001.txt` et `RUL_FD001.txt` dans un dossier nommé `data`. S'ils manquent, le programme essaie de les télécharger lui-même.
+
+3. **Entraîner et évaluer**
+
+   ```bash
+   python main.py
+   ```
+
+   Les scores s'affichent dans le terminal et sont enregistrés dans `results/`.
+
+4. **Ouvrir le tableau de bord**
+
+   ```bash
+   streamlit run dashboard.py
+   ```
+
+   Il entraîne les modèles, puis montre les alarmes et les capteurs de chaque moteur de test.
+
+</Steps>
+
+## Le code
+
+| Fichier | Rôle |
+|---|---|
+| `config.py` | noms des capteurs et limite de 30 cycles |
+| `data_loader.py` | lecture des fichiers de la NASA |
+| `preprocessing.py` | étiquettes, variables, division par moteur, mise à l'échelle |
+| `models.py` | les deux modèles et leurs réglages |
+| `evaluation.py` | tableaux et importance des capteurs |
+| `main.py` | lance tout dans l'ordre |
+| `dashboard.py` | interface Streamlit |
+| `tests/` | vérifie qu'aucun moteur n'est dans deux ensembles |
+
+Pour changer le délai d'alerte, modifiez `FAILURE_THRESHOLD` dans `config.py`.
+
+`python docs/evaluation/evaluate.py` recrée les valeurs de ce site. Elles ont été mesurées avec scikit-learn 1.9.1, XGBoost 3.1.2 et pandas 3.1.2 ; d'autres versions donnent des chiffres un peu différents.

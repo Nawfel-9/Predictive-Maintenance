@@ -1,0 +1,47 @@
+---
+title: Method
+description: How the engines are divided, and the two models.
+---
+import Leak from '../../../components/figures/Leak.astro';
+
+## Dividing by engine, not by row
+
+The first version of this project shuffled all rows and kept 20% for validation. That looks standard, but two consecutive cycles of one engine are almost the same. The model could recognise an engine it had already seen instead of learning the signs of wear.
+
+<Leak>The same model and features, evaluated in two ways. Scores are for XGBoost.</Leak>
+
+The split by row gives an F1 of 0.943, and the split by engine 0.872. **The difference is an illusion**, because in real use every engine is new.
+
+The project now keeps the engines apart everywhere:
+
+| Set | Engines | Rows | Used for |
+|---|---|---|---|
+| Training | 80 | 16,561 | fitting the models and the scaling |
+| Validation | 20 | 4,070 | comparing the models |
+| Official test | 100 | 13,096 | the final scores |
+
+Cross-validation follows the same rule, with groups of engines.
+
+## Two models
+
+Both are sets of decision trees, which suit tables of measurements and need little preparation.
+
+| | Random forest | XGBoost |
+|---|---|---|
+| Principle | many independent trees that vote | trees added one by one, each correcting the previous ones |
+| Trees | 100 | 150 |
+| Maximum depth | 15 | 8 |
+| Rare failures | dangerous rows weigh more | dangerous rows weigh more |
+
+Dangerous rows are one in seven during training. Without the extra weight, a model could ignore them and still look accurate.
+
+## Reading the scores
+
+| Score | Question it answers |
+|---|---|
+| Precision | When the alarm sounds, how often is it right? |
+| Recall | Of all dangerous cycles, how many are found? |
+| F1 | A single number that is high only if both are high |
+| ROC-AUC | Are dangerous cycles ranked above safe ones, whatever the alarm level? |
+
+**Accuracy is misleading here.** On the test rows, never raising an alarm would already be right 97.5% of the time.

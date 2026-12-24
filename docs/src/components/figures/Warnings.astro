@@ -1,0 +1,19 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const X = (rul: number) => 40 + ((100 - rul) / 100) * 700, Y = (p: number) => 200 - p * 160;
+const leads = data.engines.map((e) => e.lead as number).sort((a, b) => a - b);
+const count: Record<number, number> = {};
+---
+<Fig n={4} h={300} alt="Failure probability of twenty engines during their last hundred cycles, and the moment of the first alarm for each.">
+  <Fragment slot="art">
+    {[0, 0.5, 1].map((v) => <g><path d={`M40 ${Y(v)}H740`} class={v === 0.5 ? 'l dash' : 'l thin'} style={v === 0.5 ? 'stroke:var(--ink-2)' : ''} /><text x="32" y={Y(v) + 4} class="s e">{v}</text></g>)}
+    <rect x={X(30)} y="40" width={X(0) - X(30)} height="160" class="tsun" /><text x={X(15)} y="32" class="sunt c">last 30 cycles</text><text x="40" y="24" class="s">probability of failure</text>
+    {data.engines.map((e) => { const p = e.p.slice(-101); return <path d={'M' + p.map((v, i) => `${X(p.length - 1 - i).toFixed(1)} ${Y(v).toFixed(1)}`).join('L')} class="l grid" style="stroke-width:1;opacity:.5" />; })}
+    <path d="M40 200H740" class="l" />
+    {leads.map((v) => { count[v] = (count[v] ?? 0) + 1; return <circle cx={X(v)} cy={222 + (count[v] - 1) * 11} r="4.500" class="fsun" />; })}
+    <text x="40" y="226">first alarm of each engine</text>
+    {[100, 80, 60, 40, 20, 0].map((v) => <text x={X(v)} y="262" class="s c">{v}</text>)}<text x="740" y="286" class="s e">cycles left before failure</text>
+  </Fragment>
+  <slot />
+</Fig>

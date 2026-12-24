@@ -1,0 +1,24 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+import { line, band } from '../plot';
+const x = data.sensors['1'].s_11.slice(-110), all = data.sensors['1'].s_11, off = all.length - 110;
+const win = x.map((_, i) => all.slice(Math.max(0, off + i - 9), off + i + 1));
+const mean = win.map((w) => w.reduce((a, b) => a + b, 0) / w.length);
+const std = win.map((w, i) => Math.sqrt(w.reduce((a, b) => a + (b - mean[i]) ** 2, 0) / (w.length - 1)));
+const diff = x.map((v, i) => v - all[off + i - 1]);
+const b = { x: 0, y: 40, w: 440, h: 190, lo: -2.2, hi: 3.7 };
+---
+<Fig n={3} h={270} alt="A noisy pressure signal, its ten-cycle mean and spread, and its change from one cycle to the next.">
+  <Fragment slot="art">
+    <text x="0" y="18" class="p">a</text><text x="16" y="18" class="h">One sensor, last 110 cycles</text>
+    <path d={band(mean.map((m, i) => m - std[i]), mean.map((m, i) => m + std[i]), b)} class="tgrid" />
+    <path d={line(x, b)} class="l" style="stroke:var(--ink-2);stroke-width:1" /><path d={line(mean, b)} class="l grid" style="stroke-width:2.6" /><path d="M0 230H440" class="l" /><text x="440" y="250" class="s e">failure</text>
+    <text x="10" y="66" class="s">measured value</text><text x="10" y="86" class="gridt">mean and spread over 10 cycles</text>
+    <text x="490" y="18" class="p">b</text><text x="506" y="18" class="h">Six features from it</text>
+    {['mean over 5 cycles', 'spread over 5 cycles', 'mean over 10 cycles', 'spread over 10 cycles', 'weighted mean, recent first', 'change since last cycle'].map((t, i) => <g>
+      <rect x="490" y={36 + i * 32} width="250" height="25" class={i === 5 ? 'tsun' : 'tgrid'} /><text x="502" y={53 + i * 32}>{t}</text></g>)}
+    <text x="490" y="250" class="s">7 values per sensor with the measurement</text>
+  </Fragment>
+  <slot />
+</Fig>

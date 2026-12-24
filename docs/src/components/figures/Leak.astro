@@ -1,0 +1,19 @@
+---
+import Fig from '../Fig.astro';
+const rnd = (i: number) => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5; return v - Math.floor(v); };
+const len = [30, 22, 34, 26, 28];
+---
+<Fig n={2} h={280} alt="Splitting by row mixes cycles of the same engine in both sets. Splitting by engine keeps each engine in one set.">
+  <Fragment slot="art">
+    {[0, 1].map((k) => { const o = k * 400; return <g>
+      <text x={o} y="18" class="p">{k ? 'b' : 'a'}</text><text x={o + 16} y="18" class="h">{k ? 'Split by engine' : 'Split by row'}</text>
+      {len.map((n, i) => <g><text x={o} y={57 + i * 32} class="s">engine {i + 1}</text>
+        {Array.from({ length: n }, (_, j) => { const val = k ? i === 3 : rnd(i * 50 + j) < 0.22; return <rect x={o + 60 + j * 8} y={44 + i * 32} width="6.500" height="18" class={val ? 'fsun' : 'fgrid'} opacity={val ? 1 : 0.45} />; })}
+      </g>)}
+      <text x={o + 60} y="224">{k ? 'an engine never seen before' : 'neighbours are almost identical'}</text>
+      <text x={o + 60} y="250" class={`h ${k ? 'gridt' : 'sunt'}`}>{k ? 'F1 = 0.872' : 'F1 = 0.943'}</text>
+    </g>; })}
+    <rect x="60" y="264" width="12" height="12" class="fgrid" opacity=".45" /><text x="78" y="275">training</text><rect x="180" y="264" width="12" height="12" class="fsun" /><text x="198" y="275">validation</text>
+  </Fragment>
+  <slot />
+</Fig>

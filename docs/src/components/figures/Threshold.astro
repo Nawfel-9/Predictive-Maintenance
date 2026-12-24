@@ -1,0 +1,19 @@
+---
+import Fig from '../Fig.astro';
+import data from '../../data/results.json';
+const X = (t: number) => 60 + t * 440, Y = (v: number) => 220 - ((v - 0.6) / 0.4) * 180;
+const d = data.threshold.XGBoost, path = (k: number) => 'M' + d.map((r) => `${X(r[0])} ${Y(r[k])}`).join('L');
+---
+<Fig n={5} h={280} alt="A lower alarm level catches more failures and raises more false alarms.">
+  <Fragment slot="art">
+    {[0.6, 0.7, 0.8, 0.9, 1].map((v) => <g><path d={`M60 ${Y(v)}H500`} class="l thin" /><text x="52" y={Y(v) + 4} class="s e">{v.toFixed(1)}</text></g>)}
+    <path d={path(1)} class="l grid" style="stroke-width:2.4" /><path d={path(2)} class="l sun" style="stroke-width:2.4" />
+    <text x="250" y="64" class="sunt">recall: failures caught</text><text x="250" y="160" class="gridt">precision: alarms that are right</text>
+    <path d="M60 220H500" class="l" />{[0, 0.25, 0.5, 0.75, 1].map((v) => <text x={X(v)} y="240" class="s c">{v}</text>)}<text x="500" y="264" class="s e">alarm level</text>
+    <text x="560" y="52" class="h">Per 100 dangerous cycles</text>
+    <text x="560" y="84" class="s">level 0.2</text><text x="640" y="84">94 caught</text><text x="640" y="102" class="s">1 alarm in 5 is false</text>
+    <text x="560" y="134" class="s">level 0.5</text><text x="640" y="134">89 caught</text><text x="640" y="152" class="s">1 in 7 is false</text>
+    <text x="560" y="184" class="s">level 0.8</text><text x="640" y="184">85 caught</text><text x="640" y="202" class="s">1 in 11 is false</text>
+  </Fragment>
+  <slot />
+</Fig>
